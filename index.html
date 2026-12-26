@@ -1,0 +1,173 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Forehead Charades</title>
+<meta name="claude:search" content="A party charades game played with a phone held on the forehead. Teammates act out the word, and the player tilts down when correct or up to skip. It has round timers, word categories and two team scores.">
+<link href="https://fonts.googleapis.com/css2?family=Lilita+One&family=Nunito:wght@600;800&display=swap" rel="stylesheet">
+<style>
+:root{box-sizing:border-box;--bg:#ffc933;--ink:#241653;--card:#fff8e6;--play:#3b25a8;--ok:#0f8a5f;--no:#d93a3a;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+@media(prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#1b1140;--ink:#ffe9a8;--card:#2d1f63;color-scheme:dark}}
+:root[data-theme="dark"]{--bg:#1b1140;--ink:#ffe9a8;--card:#2d1f63}
+*{box-sizing:inherit;margin:0}
+html,body{height:100%}
+body{background:var(--bg);color:var(--ink);font-family:Nunito,system-ui,sans-serif;font-weight:600;text-align:center}
+main{max-width:28rem;margin:auto;padding:1.5rem 1rem}
+h1,h2,.big{font-family:"Lilita One",Impact,sans-serif;font-weight:400;line-height:1}
+h1{font-size:3.4rem;margin-bottom:.5rem}
+h2{font-size:2rem}
+.row{display:flex;flex-wrap:wrap;gap:.5rem;justify-content:center;margin:.6rem 0 1.2rem}
+button{font:800 1rem Nunito,system-ui,sans-serif;border:2px solid var(--ink);background:var(--card);color:var(--ink);border-radius:99px;padding:.65rem 1.1rem;cursor:pointer}
+button[aria-pressed="true"]{background:var(--ink);color:var(--bg)}
+.go{width:100%;font-size:1.4rem;padding:1rem;background:var(--play);color:#fff;border-color:var(--play)}
+.hide{display:none!important}
+#play{position:fixed;inset:0;background:var(--play);color:#fff;display:flex;flex-direction:column;justify-content:space-between;align-items:center;padding:1rem;user-select:none}
+#play.ok{background:var(--ok)}#play.no{background:var(--no)}
+#time{font-size:2.5rem}
+#word{font-size:11vmax;overflow-wrap:anywhere}
+.taps{display:flex;gap:.6rem;width:100%}
+.taps button{flex:1;color:#fff;border-color:#fff;background:transparent}
+@media(orientation:portrait){#play{inset:auto;top:50%;left:50%;width:100vh;height:100vw;transform:translate(-50%,-50%) rotate(90deg);padding:1rem 3rem}}
+ul{list-style:none;padding:0;margin:1rem 0}
+li{padding:.35rem;border-bottom:1px solid}
+li.s{opacity:.55;text-decoration:line-through}
+section{background:var(--card);border:2px solid var(--ink);border-radius:1rem;padding:.8rem;margin-bottom:.8rem}
+input{font:800 1rem Nunito,system-ui,sans-serif;color:var(--ink);background:transparent;border:0;border-bottom:2px solid;padding:.4rem;min-width:0;width:100%;text-align:center}
+.add{display:flex;gap:.5rem}
+.roles{display:grid;grid-template-columns:1fr 1fr;gap:.6rem;margin-top:.6rem}
+.roles div{border-radius:1rem;padding:1rem .5rem;background:var(--play);color:#fff;overflow-wrap:anywhere}
+.roles div+div{background:var(--no)}
+.roles b{display:block;font:400 1.9rem "Lilita One",Impact,sans-serif;margin-top:.3rem}
+</style></head><body>
+<main id="home">
+<h1>Forehead Charades</h1>
+<p>Hold the phone on your forehead. Your team acts, you guess.<br><b>Tilt down: got it. Tilt up: skip.</b></p>
+<p id="progress" style="margin-top:1.2rem"></p><div class="step"><h2>Add your teams</h2><p style="margin-top:.6rem">Number of teams</p><div class="row" id="count"></div>
+<div id="teams"></div>
+</div><div class="step hide"><h2>Pick your words</h2><div class="row" id="cats"></div>
+</div><div class="step hide"><h2>Set the round time</h2><div class="row" id="times"></div>
+</div><div class="step hide"><div id="turn" style="margin-bottom:1rem" aria-live="polite"></div>
+<p id="summary" style="margin-bottom:1rem"></p>
+<button class="go" id="start">Start round</button>
+<p style="margin-top:.8rem"><button id="reset">Reset scores</button></p></div>
+<div class="row" style="margin-top:1rem"><button id="back">Back</button><button id="fwd">Next</button></div>
+</main>
+<div id="play" class="hide">
+<div><div class="big" id="time"></div><p id="who"></p></div>
+<div><div class="big" id="word" aria-live="polite"></div><p id="hint"></p></div>
+<div class="taps"><button id="skip">Skip</button><button id="quit">End round</button><button id="got">Got it</button></div>
+</div>
+<main id="end" class="hide">
+<h2 id="result"></h2><ul id="list"></ul>
+<button class="go" id="next">Next team</button>
+</main>
+<script>
+const W={
+Animals:"Elephant,Penguin,Kangaroo,Crocodile,Monkey,Giraffe,Frog,Peacock,Snake,Octopus,Chicken,Gorilla,Shark,Butterfly,Camel,Cat,Dog,Horse,Crab,Owl,Sloth,Bat,Lion,Rabbit,Flamingo,Turtle,Bear,Duck",
+Actions:"Swimming,Brushing teeth,Fishing,Sneezing,Surfing,Cooking,Sleepwalking,Juggling,Skiing,Taking a selfie,Ironing,Boxing,Rowing,Typing,Proposing,Weightlifting,Painting,Milking a cow,Skipping rope,Parking a car,Blowing a balloon,Changing a diaper,Climbing,Bowling,Dancing ballet,Tying shoes",
+Jobs:"Dentist,Firefighter,Chef,Pilot,Barber,Teacher,Magician,Farmer,Police officer,Photographer,Surgeon,Waiter,Astronaut,Clown,Lifeguard,Plumber,Referee,DJ,Mime,Carpenter,Nurse,Painter,Conductor,Detective",
+Things:"Umbrella,Toaster,Guitar,Scissors,Helicopter,Vacuum cleaner,Ladder,Camera,Blender,Bicycle,Hammer,Drum,Telescope,Fan,Washing machine,Kite,Lawn mower,Toothbrush,Microwave,Violin,Trampoline,Parachute,Mirror,Candle",
+Celebrities:"Taylor Swift,Beyoncé,Cristiano Ronaldo,Lionel Messi,Michael Jackson,Dwayne Johnson,Shah Rukh Khan,Rihanna,Elon Musk,Tom Cruise,Jackie Chan,Lady Gaga,Usain Bolt,Oprah Winfrey,Leonardo DiCaprio,Adele,LeBron James,Charlie Chaplin,Elvis Presley,Serena Williams",
+Cars:"Ferrari,Lamborghini,Tesla,Toyota,BMW,Mercedes,Jeep,Porsche,Mustang,Rolls-Royce,Volkswagen Beetle,Mini Cooper,Audi,Honda,Ford,Bugatti,Land Rover,Hyundai,Nissan,Volvo",
+Brands:"Apple,Nike,Adidas,McDonald's,Coca-Cola,Pepsi,Google,Netflix,Amazon,Starbucks,IKEA,Lego,Samsung,Gucci,KFC,Red Bull,PlayStation,YouTube,Instagram,Rolex",
+Movies:"Titanic,Jaws,Avatar,Frozen,The Lion King,Jurassic Park,Spider-Man,Harry Potter,The Matrix,Finding Nemo,Star Wars,Rocky,Inception,Home Alone,Toy Story,Barbie,Shrek,Batman,The Godfather,King Kong",
+Songs:"Happy Birthday,Baby Shark,Thriller,Despacito,Shape of You,Bohemian Rhapsody,Jingle Bells,Let It Go,We Will Rock You,Gangnam Style,Macarena,Single Ladies,Billie Jean,Twinkle Twinkle Little Star,YMCA,Uptown Funk,Shake It Off,Imagine,Hey Jude,Dancing Queen",
+Food:"Pizza,Spaghetti,Ice cream,Banana,Popcorn,Sushi,Burger,Watermelon,Taco,Pancakes,Lemon,Chocolate,Hot dog,Noodles,Chili pepper,Sandwich,Donut,Corn on the cob,Coconut,Cotton candy",
+Sports:"Football,Cricket,Basketball,Tennis,Golf,Archery,Karate,Volleyball,Badminton,Table tennis,Gymnastics,Sumo wrestling,Fencing,Ice hockey,Snowboarding,Baseball,Rugby,Darts,Snooker,Horse riding",
+Places:"Eiffel Tower,Pyramids,Taj Mahal,Beach,Hospital,Library,Airport,Zoo,Circus,Cinema,Gym,Desert,Volcano,Statue of Liberty,Great Wall of China,Supermarket,School,Jungle,The Moon,Water park",
+Emotions:"Happy,Sad,Angry,Scared,Surprised,Disgusted,Bored,Excited,Nervous,Shy,Jealous,Proud,Confused,Embarrassed,In love,Sleepy,Lonely,Relieved,Guilty,Curious,Frustrated,Hopeful"};
+const $=id=>document.getElementById(id);
+let cat="Mix",secs=60,team=0,count=2,teams=[1,2,3,4].map(i=>({name:"Team "+i,players:[],pts:{},score:0,turn:0})),deck=[],decks={},word,left,timer,live=false,armed=false,busy=false,log=[],audio,run=0,lock;
+function chips(el,opts,cur,fn,fmt){el.innerHTML="";opts.forEach(o=>{const b=document.createElement("button");b.textContent=fmt(o);b.setAttribute("aria-pressed",o===cur);b.onclick=()=>{fn(o);home()};el.append(b)})}
+function home(){
+ team%=count;
+ chips($("count"),[2,3,4],count,v=>count=v,v=>v);
+ $("teams").innerHTML="";
+ teams.slice(0,count).forEach((t,i)=>{
+  const el=(tag,p,text)=>{const x=document.createElement(tag);if(text!=null)x.textContent=text;p.append(x);return x};
+  const s=el("section",$("teams")),name=el("input",s);name.value=t.name;name.maxLength=20;name.setAttribute("aria-label","Team name");
+  name.oninput=()=>{t.name=name.value;turnText();save()};
+  el("h2",s,t.score+" points");
+  const list=el("div",s);list.className="row";
+  t.players.forEach((p,k)=>{const b=el("button",list,p+": "+(t.pts[p]||0)+" ✕");b.setAttribute("aria-label","Remove "+p);b.onclick=()=>{t.players.splice(k,1);home()}});
+  const row=el("div",s);row.className="add";
+  const inp=el("input",row);inp.placeholder="Player name";inp.maxLength=20;
+  const add=()=>{const v=inp.value.trim();if(v&&!t.players.includes(v)){t.players.push(v);home()}};
+  inp.onkeydown=e=>{if(e.key==="Enter")add()};
+  el("button",row,"Add").onclick=add;
+  const pick=el("button",s,i===team?"Playing next":"Play next");pick.style.marginTop=".6rem";pick.setAttribute("aria-pressed",i===team);pick.onclick=()=>{team=i;home()};
+ });
+ document.querySelectorAll(".step").forEach((s,i)=>s.classList.toggle("hide",i!==step));
+ $("progress").textContent="Step "+(step+1)+" of 4";
+ $("back").classList.toggle("hide",step===0);$("fwd").classList.toggle("hide",step===3);
+ $("summary").textContent=cat+" words, "+secs+" seconds. Scores: "+teams.slice(0,count).map(t=>t.name+" "+t.score).join(", ");
+ turnText();save();
+ chips($("cats"),["Mix",...Object.keys(W)],cat,v=>cat=v,v=>v);
+ chips($("times"),[30,60,90,120],secs,v=>secs=v,v=>v+"s");
+}
+const guesser=t=>t.players.length?t.players[t.turn%t.players.length]:"";
+const actor=t=>t.players.length>1?t.players[(t.turn+1)%t.players.length]:"";
+function turnText(){
+ const t=teams[team],box=$("turn");box.innerHTML="<h2></h2>";box.firstChild.textContent=t.name+"’s turn";
+ if(!actor(t)){const p=document.createElement("p");p.textContent="Add at least two players to this team to see who guesses and who acts.";box.append(p);return}
+ const r=document.createElement("div");r.className="roles";
+ [["Phone on head, guesses",guesser(t)],["Acts it out",actor(t)]].forEach(([label,n])=>{const d=document.createElement("div");d.textContent=label;d.append(Object.assign(document.createElement("b"),{textContent:n}));r.append(d)});
+ box.append(r);
+}
+function save(){try{localStorage.setItem("charades",JSON.stringify({teams,count,team}))}catch(e){}}
+try{const d=JSON.parse(localStorage.getItem("charades"));if(d)({teams,count,team}=d)}catch(e){}
+function show(id){["home","play","end"].forEach(s=>$(s).classList.toggle("hide",s!==id))}
+function beep(f,d=.15){try{const o=audio.createOscillator(),g=audio.createGain();o.frequency.value=f;g.gain.value=.2;o.connect(g);g.connect(audio.destination);o.start();o.stop(audio.currentTime+d)}catch(e){}}
+function draw(){
+ if(!(decks[cat]&&decks[cat].length)){const a=(cat==="Mix"?Object.values(W).join(","):W[cat]).split(",");for(let i=a.length-1;i>0;i--){const j=Math.random()*(i+1)|0;[a[i],a[j]]=[a[j],a[i]]}decks[cat]=a}
+ word=decks[cat].pop();$("word").textContent=word;
+}
+function answer(ok){
+ if(!live||busy)return;busy=true;const id=run;
+ log.push([word,ok]);
+ $("play").className=ok?"ok":"no";$("word").textContent=ok?"Correct":"Skipped";
+ beep(ok?880:220);navigator.vibrate&&navigator.vibrate(ok?80:[40,40,40]);
+ setTimeout(()=>{if(id!==run||!live)return;$("play").className="";draw();busy=false},700);
+}
+// z = how far the screen faces the ceiling (+1) or floor (-1); 0 is upright on a forehead
+addEventListener("deviceorientation",e=>{
+ if(!live||e.beta==null)return;
+ const r=Math.PI/180,z=Math.cos(e.beta*r)*Math.cos(e.gamma*r);
+ $("hint").textContent="";
+ if(Math.abs(z)<.35)armed=true;
+ else if(armed&&!busy&&Math.abs(z)>.7){armed=false;answer(z<0)}
+});
+$("start").onclick=async()=>{
+ const id=++run;
+ try{audio=audio||new(window.AudioContext||window.webkitAudioContext)();audio.resume()}catch(e){}
+ try{if(window.DeviceOrientationEvent&&DeviceOrientationEvent.requestPermission)await DeviceOrientationEvent.requestPermission()}catch(e){}
+ try{lock=await navigator.wakeLock.request("screen")}catch(e){}
+ if(id!==run)return;
+ const tm=teams[team];$("who").textContent=actor(tm)?actor(tm)+" acts, "+guesser(tm)+" guesses":"";
+ log=[];live=false;busy=false;armed=false;$("play").className="";$("time").textContent=secs+"s";$("hint").textContent="";
+ show("play");let n=3;
+ const count=()=>{
+  if(id!==run)return;
+  if(n){$("word").textContent=n--;beep(440);timer=setTimeout(count,1000);return}
+  live=true;left=secs;draw();$("hint").textContent="No response to tilting? Use the buttons.";
+  const stop=Date.now()+secs*1000;
+  timer=setInterval(()=>{const s=Math.max(0,Math.ceil((stop-Date.now())/1000));if(s!==left){left=s;$("time").textContent=s+"s";if(s<=5&&s)beep(600,.08)}if(!s)finish()},200);
+ };count();
+};
+function finish(){
+ run++;clearInterval(timer);clearTimeout(timer);live=false;
+ try{lock&&lock.release()}catch(e){}
+ const n=log.filter(x=>x[1]).length;const t=teams[team],g=guesser(t);t.score+=n;if(g)t.pts[g]=(t.pts[g]||0)+n;t.turn++;save();beep(150,.6);
+ $("result").textContent=(g||t.name)+" got "+n;
+ $("list").innerHTML="";log.forEach(([w,ok])=>{const li=document.createElement("li");li.textContent=w;if(!ok)li.className="s";$("list").append(li)});
+ show("end");
+}
+$("got").onclick=()=>answer(true);
+$("skip").onclick=()=>answer(false);
+$("quit").onclick=finish;
+$("next").onclick=()=>{team=(team+1)%count;home();show("home")};
+$("reset").onclick=()=>{teams.forEach(t=>{t.score=0;t.turn=0;t.pts={}});team=0;home()};
+let step=0;
+$("back").onclick=()=>{step--;home();scrollTo(0,0)};
+$("fwd").onclick=()=>{step++;home();scrollTo(0,0)};
+home();
+</script></body></html>
