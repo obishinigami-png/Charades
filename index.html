@@ -35,6 +35,11 @@ input{font:900 1.1rem Nunito,system-ui,sans-serif;width:100%;min-width:0;padding
 #word{font-size:11vmax;overflow-wrap:anywhere;text-shadow:0 6px 0 #0006}
 .taps{display:flex;gap:.8rem;width:100%}.taps button{flex:1}#got{background:#3df29b}#skip{background:#ff8fa0}
 @media(orientation:portrait){#play{inset:auto;top:50%;left:50%;width:100vh;height:100vw;transform:translate(-50%,-50%) rotate(90deg);padding:1rem 3rem}}
+body{min-height:100vh;min-height:100dvh}
+.words{display:grid;gap:.6rem;margin-bottom:1rem}
+.word{display:grid;grid-template-columns:2rem 1fr 2rem;align-items:center;gap:.5rem;background:#fff;color:var(--ink);border:4px solid #12995f;border-radius:1rem;padding:.6rem .8rem;font-size:1.2rem;overflow-wrap:anywhere}
+.word.no{border-color:#d6193f}.word.no b{text-decoration:line-through 3px #d6193f;opacity:.6}
+button.mute{margin:0 auto .8rem;padding:.5rem .9rem}
 </style></head><body>
 <main id="app"></main>
 <div id="play"><div><div class="big" id="time"></div><p id="who"></p></div><div class="big" id="word" aria-live="polite"></div>
@@ -71,6 +76,7 @@ function restart(){S.teams.forEach(t=>{t.score=0;t.turn=0;t.pts={}});S.round=1;S
 function draw(){
  const a=$("app"),p=S.page;a.innerHTML="";document.body.style.background=BG[p];
  el("div",a,"Forehead Charades","logo");const at=["teams","players","words","time"].indexOf(p);if(at>=0){const d=el("div",a,null,"dots");for(let i=0;i<4;i++)el("i",d,null,i<=at?"on":"")}
+ const m=btn(a,music?"🔊 Music on":"🔇 Music off",()=>{music=!music;try{localStorage.setItem("charadesMusic",music?"on":"off")}catch(e){}m.textContent=music?"🔊 Music on":"🔇 Music off"},"plain mute");
  const title=t=>el("h1",a,t);
  if(p==="teams"){title("How many teams?");choices(a,[2,3,4],S.count,v=>S.count=v,v=>v+" teams");
   active().forEach((t,i)=>{const n=el("input",a);n.value=t.name;n.maxLength=20;n.style.setProperty("--c",COL[i]);n.setAttribute("aria-label","Team name");n.oninput=()=>{t.name=n.value;save()}});
@@ -91,7 +97,7 @@ function draw(){
   btn(a,"START",start,"next");
   if(S.round===1&&S.team===0)btn(a,"Back",()=>go("time"),"plain")}
  if(p==="result"){const n=log.filter(x=>x[1]).length;title(n+(n===1?" point":" points")+" this turn");
-  const s=el("section",a);log.forEach(([w,ok])=>el("p",s,(ok?"✅ ":"⏭️ ")+w));
+  const s=el("div",a,null,"words");log.forEach(([w,ok])=>{const r=el("div",s,null,ok?"word":"word no");el("span",r,ok?"✅":"❌");el("b",r,w)});
   el("h2",a,"Scoreboard").style.margin="1rem 0";table(a);
   const done=S.round>ROUNDS;btn(a,done?"SEE THE WINNER":"NEXT TEAM",()=>go(done?"winner":"ready"),"next")}
  if(p==="winner"){const top=Math.max(...active().map(t=>t.score)),w=active().filter(t=>t.score===top).map(t=>t.name);
@@ -100,6 +106,15 @@ function draw(){
  let sure=false;const r=btn(a,"Reset everything",()=>{if(!sure){sure=true;r.textContent="Tap again to erase all names and points";return}S=fresh();log=[];go("teams")},"plain");
  save();
 }
+let music=true,beat=0;
+try{music=localStorage.getItem("charadesMusic")!=="off"}catch(e){}
+// original looping menu tune, made in the browser so it works offline
+const TUNE=[523,0,659,784,880,784,659,0,587,0,698,880,784,659,587,0],BASS=[131,175,147,196];
+function note(f,d,type,vol){const o=audio.createOscillator(),g=audio.createGain(),t=audio.currentTime;o.type=type;o.frequency.value=f;g.gain.setValueAtTime(vol,t);g.gain.exponentialRampToValueAtTime(.001,t+d);o.connect(g);g.connect(audio.destination);o.start(t);o.stop(t+d)}
+// phones only allow sound after a tap
+addEventListener("click",()=>{try{audio=audio||new(window.AudioContext||window.webkitAudioContext)();audio.resume()}catch(e){}},true);
+setInterval(()=>{if(!music||!audio||document.hidden||$("play").style.display==="flex")return;
+ const f=TUNE[beat%16];if(f)note(f,.22,"triangle",.07);if(beat%4===0)note(BASS[beat/4%4],.7,"sine",.12);beat++},230);
 function beep(f,d=.15){try{const o=audio.createOscillator(),g=audio.createGain();o.frequency.value=f;g.gain.value=.2;o.connect(g);g.connect(audio.destination);o.start();o.stop(audio.currentTime+d)}catch(e){}}
 const buzz=p=>{try{navigator.vibrate&&navigator.vibrate(p)}catch(e){}};
 function next(){if(!(deck[S.cat]&&deck[S.cat].length)){const a=(S.cat==="Mix"?Object.values(W).join(","):W[S.cat]).split(",");for(let i=a.length-1;i>0;i--){const j=Math.random()*(i+1)|0;[a[i],a[j]]=[a[j],a[i]]}deck[S.cat]=a}word=deck[S.cat].pop();$("word").textContent=word}
