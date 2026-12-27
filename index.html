@@ -137,7 +137,7 @@ function next(){const all=[...new Set((S.cat==="Mix"?Object.values(W).join(","):
 function answer(ok){if(!live||busy)return;busy=true;const id=run;log.push([word,ok]);$("play").className=ok?"ok":"no";$("word").textContent=ok?"Correct":"Skipped";beep(ok?880:220);buzz(ok?500:[250,120,250]);
  setTimeout(()=>{if(id!==run)return;$("play").className="";next();busy=false},700)}
 addEventListener("deviceorientation",e=>{if(!live||e.beta==null)return;const r=Math.PI/180,z=Math.cos(e.beta*r)*Math.cos(e.gamma*r);
- if(Math.abs(z)<.35)armed=true;else if(armed&&!busy&&Math.abs(z)>.7){armed=false;answer(z<0)}});
+ if(Math.abs(z)<.3)armed=true;else if(armed&&!busy&&Math.abs(z)>.52){armed=false;answer(z<0)}});
 async function start(){
  const id=++run,t=active()[S.team];
  try{audio=audio||new(window.AudioContext||window.webkitAudioContext)();audio.resume()}catch(e){}
